@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Flappy Wing Rewards</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: #0b1120;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100dvh;
+      overflow: hidden;
+      padding: 12px;
+    }
+
+    .hud {
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #131c31;
+      border: 1px solid #1e293b;
+      border-radius: 14px;
+      padding: 10px 16px;
+      margin-bottom: 10px;
+    }
+
+    .hud-box {
+      text-align: center;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      letter-spacing: 0.8px;
+      color: #94a3b8;
+      text-transform: uppercase;
+    }
+
+    .hud-value {
+      font-size: 20px;
+      font-weight: 800;
+      color: #38bdf8;
+      margin-top: 2px;
+    }
+
+    .hud-rank {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fbbf24;
+      margin-top: 3px;
+    }
+
+    .hud-best {
+      font-size: 20px;
+      font-weight: 800;
+      color: #4ade80;
+      margin-top: 2px;
+    }
+
+    .banner {
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+
+    .unlock-toast {
+      background: #f59e0b;
+      color: #0b1120;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .unlock-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .game-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 400px;
+      aspect-ratio: 3 / 4;
+      max-height: 68dvh;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid #1e293b;
+      background: #0f172a;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 17, 32, 0.84);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      transition: opacity 0.2s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .overlay h1 {
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: #f8fafc;
+      margin-bottom: 8px;
+    }
+
+    .overlay p {
+      font-size: 14px;
+      color: #cbd5e1;
+      line-height: 1.45;
+      max-width: 270px;
+      margin-bottom: 16px;
+    }
+
+    .rank-pill {
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fbbf24;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+
+    .play-btn {
+      background: #22c55e;
+      color: #052e16;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 32px;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(34, 197, 94, 0.35);
+      transition: transform 0.1s ease;
+    }
+
+    .play-btn:active {
+      transform: scale(0.96);
+    }
+
+    .tap-hint {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="hud">
+    <div class="hud-box">
+      <div class="hud-label">Score</div>
+      <div class="hud-value" id="scoreEl">0</div>
+    </div>
+    <div class="hud-box">
+      <div class="hud-label">Reward Rank</div>
+      <div class="hud-rank" id="rankEl">Beginner</div>
+    </div>
+    <div class="hud-box">
+      <div class="hud-label">Best</div>
+      <div class="hud-best" id="bestEl">0</div>
+    </div>
+  </div>
+
+  <div class="banner">
+    <div class="unlock-toast" id="toastEl">Unlocked: Bronze Medal!</div>
+  </div>
+
+  <div class="game-wrapper" id="gameWrapper">
+    <canvas id="gameCanvas"></canvas>
+
+    <div class="overlay" id="overlay">
+      <h1 id="overlayTitle">FLAPPY WING</h1>
+      <p id="overlayDesc">Tap anywhere on screen to flap and fly through pipes to unlock higher reward ranks!</p>
+      <div class="rank-pill" id="overlayRank">Current Rank: Beginner</div>
+      <button class="play-btn" id="startBtn">PLAY GAME</button>
+    </div>
+  </div>
+
+  <div class="tap-hint">Tap screen or press Space to fly</div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const wrapper = document.getElementById("gameWrapper");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayDesc = document.getElementById("overlayDesc");
+    const overlayRank = document.getElementById("overlayRank");
+    const startBtn = document.getElementById("startBtn");
+    const scoreEl = document.getElementById("scoreEl");
+    const rankEl = document.getElementById("rankEl");
+    const bestEl = document.getElementById("bestEl");
+    const toastEl = document.getElementById("toastEl");
+
+    let width = 360;
+    let height = 480;
+
+    function resizeCanvas() {
+      const rect = wrapper.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
+      canvas.width = width;
+      canvas.height = height;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    const RANKS = [
+      { min: 0, name: "Beginner" },
+      { min: 5, name: "Bronze Medal" },
+      { min: 15, name: "Silver Trophy" },
+      { min: 30, name: "Gold Crown" },
+      { min: 50, name: "Wing Legend" }
+    ];
+
+    function getRank(score) {
+      let current = RANKS[0].name;
+      for (const r of RANKS) {
+        if (score >= r.min) current = r.name;
+      }
+      return current;
+    }
+
+    let bestScore = parseInt(localStorage.getItem("flappy_wing_best") || "0", 10);
+    bestEl.textContent = bestScore;
+
+    let bird = { x: 80, y: 200, radius: 14, vy: 0 };
+    const gravity = 0.42;
+    const flapStrength = -7.2;
+
+    let pipes = [];
+    const pipeWidth = 54;
+    const pipeGap = 135;
+    let pipeSpeed = 2.6;
+    let frameCount = 0;
+
+    let score = 0;
+    let currentRank = "Beginner";
+    let gameState = "START"; // START, PLAYING, GAMEOVER
+    let toastTimer = null;
+
+    function showToast(text) {
+      toastEl.textContent = text;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove("show");
+      }, 2200);
+    }
+
+    function updateRank(newScore) {
+      const nextRank = getRank(newScore);
+      if (nextRank !== currentRank) {
+        currentRank = nextRank;
+        rankEl.textContent = currentRank;
+        showToast("Unlocked: " + currentRank + "!");
+      }
+    }
+
+    function resetGame() {
+      resizeCanvas();
+      bird = {
+        x: Math.round(width * 0.25),
+        y: Math.round(height * 0.45),
+        radius: 14,
+        vy: 0
+      };
+      pipes = [];
+      frameCount = 0;
+      score = 0;
+      pipeSpeed = 2.6;
+      currentRank = "Beginner";
+      scoreEl.textContent = "0";
+      rankEl.textContent = currentRank;
+      gameState = "PLAYING";
+      overlay.classList.add("hidden");
+      flap();
+    }
+
+    function flap() {
+      if (gameState === "PLAYING") {
+        bird.vy = flapStrength;
+      }
+    }
+
+    function spawnPipe() {
+      const minTop = 55;
+      const maxTop = height - pipeGap - 55;
+      const topHeight = Math.floor(Math.random() * (maxTop - minTop + 1)) + minTop;
+      pipes.push({
+        x: width + 10,
+        top: topHeight,
+        bottom: topHeight + pipeGap,
+        passed: false
+      });
+    }
+
+    function triggerGameOver() {
+      gameState = "GAMEOVER";
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem("flappy_wing_best", String(bestScore));
+        bestEl.textContent = bestScore;
+      }
+      overlayTitle.textContent = "GAME OVER";
+      overlayDesc.textContent = `You scored ${score} points! Can you beat your best score of ${bestScore}?`;
+      overlayRank.textContent = "Rank Achieved: " + currentRank;
+      startBtn.textContent = "PLAY AGAIN";
+      overlay.classList.remove("hidden");
+    }
+
+    function update() {
+      if (gameState !== "PLAYING") return;
+
+      frameCount++;
+      bird.vy += gravity;
+      bird.y += bird.vy;
+
+      if (frameCount % 95 === 0) {
+        spawnPipe();
+      }
+
+      for (let i = pipes.length - 1; i >= 0; i--) {
+        const p = pipes[i];
+        p.x -= pipeSpeed;
+
+        // Score check
+        if (!p.passed && p.x + pipeWidth < bird.x) {
+          p.passed = true;
+          score++;
+          scoreEl.textContent = score;
+          updateRank(score);
+          if (score % 5 === 0 && pipeSpeed < 4.2) {
+            pipeSpeed += 0.15;
+          }
+        }
+
+        // Collision check
+        const hitX = bird.x + bird.radius - 3 > p.x && bird.x - bird.radius + 3 < p.x + pipeWidth;
+        const hitY = bird.y - bird.radius + 3 < p.top || bird.y + bird.radius - 3 > p.bottom;
+        if (hitX && hitY) {
+          triggerGameOver();
+          return;
+        }
+
+        if (p.x + pipeWidth < -20) {
+          pipes.splice(i, 1);
+        }
+      }
+
+      // Ceiling / Floor collision
+      if (bird.y + bird.radius >= height || bird.y - bird.radius <= 0) {
+        triggerGameOver();
+      }
+    }
+
+    function drawGrid() {
+      ctx.strokeStyle = "rgba(30, 41, 59, 0.55)";
+      ctx.lineWidth = 1;
+      const step = 28;
+      for (let x = 0; x < width; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+      }
+      for (let y = 0; y < height; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+    }
+
+    function drawPipes() {
+      for (const p of pipes) {
+        // Pipe body
+        ctx.fillStyle = "#22c55e";
+        ctx.fillRect(p.x, 0, pipeWidth, p.top);
+        ctx.fillRect(p.x, p.bottom, pipeWidth, height - p.bottom);
+
+        // Pipe rims
+        ctx.fillStyle = "#4ade80";
+        ctx.fillRect(p.x - 3, p.top - 16, pipeWidth + 6, 16);
+        ctx.fillRect(p.x - 3, p.bottom, pipeWidth + 6, 16);
+      }
+    }
+
+    function drawBird() {
+      ctx.save();
+      ctx.translate(bird.x, bird.y);
+      const angle = Math.max(-0.45, Math.min(0.65, bird.vy * 0.06));
+      ctx.rotate(angle);
+
+      // Body
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(0, 0, bird.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wing
+      ctx.fillStyle = "#f59e0b";
+      ctx.beginPath();
+      ctx.ellipse(-3, 2, 7, 4, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eye
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(5, -4, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(6.5, -4, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Beak
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.moveTo(11, -1);
+      ctx.lineTo(19, 2);
+      ctx.lineTo(11, 5);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function loop() {
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, width, height);
+
+      drawGrid();
+      drawPipes();
+      drawBird();
+
+      update();
+      requestAnimationFrame(loop);
+    }
+
+    startBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      resetGame();
+    });
+
+    wrapper.addEventListener("pointerdown", (e) => {
+      if (e.target === startBtn) return;
+      if (gameState === "PLAYING") {
+        flap();
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" || e.code === "ArrowUp") {
+        e.preventDefault();
+        if (gameState === "PLAYING") {
+          flap();
+        } else {
+          resetGame();
+        }
+      }
+    });
+
+    loop();
+  </script>
+</body>
+  </html>
